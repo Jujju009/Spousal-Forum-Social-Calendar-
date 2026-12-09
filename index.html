@@ -233,7 +233,7 @@ button:not(.sec):not(.danger):not(.navb):not(.rmd):not(.rmown):not(.nm):not(.ich
     <p class="forum" id="forumName"></p>
     <p class="sub">by the Wild Geese 🪿</p>
     <p class="xmasrow" style="margin:0 0 12px"><span class="xmas">🎁 Secret Santa <b>Coffee</b> 🎄</span></p>
-    <div class="meta"><span class="pill">📍 In person · Hyderabad</span><span class="pill" id="timePill"></span><span class="pill" id="rangePill">Dates: awaiting Social Chair</span></div>
+    <div class="meta"><span class="pill" id="locPill">📍 In person · Hyderabad</span><span class="pill" id="timePill"></span><span class="pill" id="rangePill">Dates: awaiting Social Chair</span></div>
     </div>
   </div></header>
 
@@ -245,6 +245,8 @@ button:not(.sec):not(.danger):not(.navb):not(.rmd):not(.rmown):not(.nm):not(.ich
     </div>
     <div id="orgPanel" class="card mod" style="display:none">
       <h2>Social Chair · Plan the Round 🗓️</h2>
+      <h3 style="margin-top:0">Where are we meeting?</h3>
+      <div class="row" style="margin-bottom:14px"><input class="txt" id="locIn" maxlength="80" placeholder="e.g. Roastery Coffee House, Banjara Hills"><button id="locSave">Save place</button></div>
       <h3 style="margin-top:0">Dates on offer for everyone</h3>
       <div class="row" id="pickTools">
         <div class="seg"><button data-how="range">↔ Select a range</button><button data-how="single">• Single dates</button></div>
@@ -391,7 +393,7 @@ const target=()=>isMod()?editing:me;
 const canEdit=()=>!!db && !!me && (isMod() || !config.locked);
 
 /* ---------- render ---------- */
-function render(){
+function render(){ { const loc=config.location||"In person · Hyderabad"; $("locPill").textContent="📍 "+loc; const li=$("locIn"); if(li&&document.activeElement!==li) li.value=loc; }
   const dates=dateList();
   $("rangePill").textContent=dates.length?"📅 "+dates.length+" date"+(dates.length>1?"s":"")+" on offer · "+short(dates[0]).dt+" → "+short(dates[dates.length-1]).dt:"📅 Dates coming soon";
   $("orgPanel").style.display=isOrg()?"block":"none";
@@ -532,7 +534,7 @@ function tiers(){
 function resultsText(){
   const t=tiers(), L=[];
   L.push(FORUM_NAME+" – Inaugural Meeting Availability Poll");
-  L.push("In person, Hyderabad | "+TIME_BLOCK);
+  L.push((config.location||"In person · Hyderabad")+" | "+TIME_BLOCK);
   L.push("Dates offered: "+dateList().map(d=>short(d).wd+" "+short(d).dt).join(", "));
   L.push("");
   L.push("1. ALL 8 AVAILABLE");
@@ -581,6 +583,7 @@ document.querySelector(".seg").onclick=e=>{const b=e.target.closest("button"); i
 $("pickClear").onclick=()=>{pickDraft=new Set(); anchor=null; pickDirty=true; render();};
 $("pickBtn").onclick=async()=>{anchor=null;
   const offered=[...pickDraft].sort(); try{await db.doc("config/poll").set({...config,offered}); config={...config,offered}; pickDirty=false; viewMonth=null; dirty=false; render(); toast(offered.length+" dates on offer ✓");}catch(x){toast("Couldn't save dates");}};
+$("locSave").onclick=async()=>{ const v=$("locIn").value.trim(); if(!v){toast("Type a place first");return;} try{await db.doc("config/poll").set({...config,location:v}); config={...config,location:v}; render(); toast("Place updated ✓");}catch(x){toast("Couldn't save the place");}};
 $("newRoundBtn").onclick=()=>confirmBox("Start a new round?",`This clears the saved dates of all 8 people (${ROSTER.join(", ")}) and removes the dates on offer, so you can pick fresh ones. Idea votes stay.`,async()=>{await clearAll(); try{await db.doc("config/poll").set({...config,offered:[],locked:false}); config={...config,offered:[],locked:false};}catch(e){} pickDraft=new Set(); pickDirty=false; viewMonth=null; rangeView=null; render(); toast("New round — pick the dates on offer");});
 $("lockBtn").onclick=async()=>{ if($("pw").value!==PASSWORD){toast("Wrong password");return;} $("pw").value="";
   try{const locked=!config.locked; await db.doc("config/poll").set({...config,locked}); config.locked=locked; render(); toast(locked?"Responses locked 🔒":"Responses unlocked 🔓");}catch(x){toast("Couldn't change lock");}};
@@ -597,7 +600,7 @@ function confirmBox(title,body,yes,no){$("mTitle").textContent=title;$("mBody").
 let tt; function toast(m){const t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(tt);tt=setTimeout(()=>t.style.display="none",2600);}
 
 /* ---------- storage + 10s poll ---------- */
-function applyRemote(cfg,resp){ if(cfg) config={offered:Array.isArray(cfg.offered)?cfg.offered:[],title:cfg.title??"Forum Secret Santa",locked:!!cfg.locked}; if(resp) responses=resp; loaded=true; render(); }
+function applyRemote(cfg,resp){ if(cfg) config={offered:Array.isArray(cfg.offered)?cfg.offered:[],title:cfg.title??"Forum Secret Santa",locked:!!cfg.locked,location:cfg.location||"In person · Hyderabad"}; if(resp) responses=resp; loaded=true; render(); }
 async function refresh(){ if(!db)return; try{
   const [c,r]=await Promise.all([db.doc("config/poll").get(),db.collection("responses").get()]);
   const resp={}; r.docs.forEach(d=>{if(ROSTER.includes(d.id))resp[d.id]=d.data();});
